@@ -1,0 +1,46 @@
+The Lunar Image Inspector v1.2 - by Rudi Bjørn Rasmussen
+https://astronet.dk/lunar-image-inspector/
+Credits and data sources (keep these when publishing or sharing the page)
+
+LUNAR SURFACE MAP (albedo) - data/albedo2k.jpg
+  NASA's Scientific Visualization Studio, "CGI Moon Kit" (Ernie Wright),
+  https://svs.gsfc.nasa.gov/4720
+  based on Lunar Reconnaissance Orbiter Camera (LROC) Wide Angle Camera data.
+  Credit: NASA's Scientific Visualization Studio; LROC: NASA/GSFC/Arizona State University.
+  NASA material is generally not copyrighted, but NASA asks to be credited.
+
+LUNAR ELEVATION MODEL - data/dem_near.png
+  Lunar Orbiter Laser Altimeter (LOLA) on LRO, via the NASA SVS CGI Moon Kit.
+  Credit: NASA/GSFC/MIT - LOLA Science Team.
+
+FEATURE NAMES AND POSITIONS - data/features.json
+  Gazetteer of Planetary Nomenclature, IAU Working Group for Planetary System
+  Nomenclature (WGPSN), USGS Astrogeology Science Center,
+  https://planetarynames.wr.usgs.gov/
+  Extract taken from CosmoScout VR, German Aerospace Center (DLR),
+  licensed CC BY 4.0 (attribution required).
+
+LANDING SITES
+  Positions from LRO/LROC landing-site identifications (NASA/GSFC/Arizona State
+  University) and the agencies' and companies' published landing coordinates.
+
+SOFTWARE
+  three.js - Copyright three.js authors, MIT License (licenses/three.js-LICENSE.txt)
+  OpenCV 4.10 - OpenCV team, Apache License 2.0 (licenses/opencv-LICENSE.txt);
+           custom WebAssembly build (core, imgproc, features2d incl. SIFT, calib3d)
+  UTIF.js - Photopea, MIT License (licenses/UTIF-LICENSE.txt) - TIFF reading
+  pako - Vitaly Puzrin & Andrei Tuputcyn, MIT License (licenses/pako-LICENSE.txt)
+  Fonts (loaded from Google Fonts): Space Grotesk, Cormorant Garamond,
+           JetBrains Mono - SIL Open Font License.
+  Ephemeris algorithms after Jean Meeus, "Astronomical Algorithms".
+
+Required: CC BY 4.0 attribution (DLR / CosmoScout VR), and the MIT / Apache
+licence notices when redistributing the code. Requested: NASA, LROC/ASU,
+LOLA and IAU/USGS credits. This is a practical summary, not legal advice.
+
+FEATURE DESCRIPTIONS (v1.2)
+  Short summaries shown in the feature info popup are loaded live from Wikipedia
+  (https://en.wikipedia.org, text licensed CC BY-SA 4.0) in the visitor's browser,
+  with a link to the full article. Nothing from Wikipedia is stored in these files.
+  Crater depths and mountain heights are this page's own estimates from the
+  NASA LOLA elevation model (data/dem_hi.png).

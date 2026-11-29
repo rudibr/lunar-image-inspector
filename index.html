@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Lunar Image Inspector</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%2730%27 fill=%27%230b1222%27/%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%2719%27 fill=%27%23ffbf5e%27/%3E%3Ccircle cx=%2741%27 cy=%2727%27 r=%2717%27 fill=%27%230b1222%27/%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%2725%27 fill=%27none%27 stroke=%27%237fd0ff%27 stroke-width=%272%27 stroke-dasharray=%272 3%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@1,500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script type="importmap">{ "imports": { "three": "./lib/three.module.js" } }</script>
+<style>
+  :root {
+    --bg: #05070c; --bg2: #0b1222; --ink: #e8edf6; --muted: #8a96ab; --faint: #4a556a;
+    --line: rgba(140, 190, 255, .14); --glass: rgba(12, 18, 32, .72);
+    --cyan: #7fd0ff; --amber: #ffbf5e; --red: #ff7a7a; --green: #8be0a4;
+    --panel-w: 360px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
+    font: 14px/1.4 "Space Grotesk", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  body { background: radial-gradient(ellipse at 40% 45%, #0d1526 0%, #070a12 55%, #04060a 100%); }
+  canvas#gl, canvas#labels { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+  canvas#labels { pointer-events: none; }
+  button, input, select { font: inherit; color: inherit; }
+
+  /* Brand */
+  .brand { position: fixed; top: 18px; left: 22px; display: flex; align-items: center; gap: 14px; z-index: 5; pointer-events: none; user-select: none; }
+  .brand svg { width: 54px; height: 54px; filter: drop-shadow(0 0 14px rgba(255, 191, 94, .25)); }
+  .brand h1 { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: .02em; line-height: 1.1; }
+  .brand h1 span { color: var(--amber); }
+  .brand h1 .ver { font: 500 11px "JetBrains Mono", monospace; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; margin-left: 6px; vertical-align: 3px; letter-spacing: 0; }
+  .brand .by { margin: 3px 0 0; font: italic 500 16px/1 "Cormorant Garamond", Georgia, serif; color: var(--muted); letter-spacing: .02em; }
+
+  /* Drop hint on the sphere */
+  #dropHint { position: fixed; z-index: 3; display: grid; place-items: center; border-radius: 50%; cursor: pointer;
+    transition: opacity .5s, transform .5s; text-align: center; }
+  #dropHint.hidden { opacity: 0; pointer-events: none; transform: scale(.96); }
+  /* the hint never blocks the globe: only its centre box takes clicks, and it fades out after a few seconds */
+  #dropHint { pointer-events: none; }
+  #dropHint .inner { pointer-events: auto; position: relative; }
+  #dropHint.faded { opacity: 0; transition: opacity .9s ease; }
+  #dropHint.faded .inner { pointer-events: none; }
+  body.dragging #dropHint.faded:not(.hidden) { opacity: 1; transition: opacity .15s; }
+  #dropHint .x { position: absolute; top: 8px; right: 10px; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line); background: rgba(5, 8, 14, .7); color: var(--muted); font-size: 15px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+  #dropHint .x:hover { color: var(--ink); border-color: var(--amber); }
+  #dropHint.zoomed { opacity: 0; pointer-events: none; }
+  #dropHint .ring { position: absolute; inset: 0; border-radius: 50%; }
+  #dropHint .ring { border: 2px dashed rgba(255, 191, 94, .55); animation: spin 60s linear infinite; box-shadow: 0 0 40px rgba(255, 191, 94, .06) inset; transition: border-color .2s; }
+  #dropHint:hover .ring, body.dragging #dropHint .ring { border-color: rgba(255, 191, 94, .95); box-shadow: 0 0 60px rgba(255, 191, 94, .16) inset; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #dropHint .inner { max-width: 70%; padding: 26px 30px; border-radius: 22px; background: rgba(5, 8, 14, .55); backdrop-filter: blur(3px); border: 1px solid rgba(255, 191, 94, .18); }
+  #dropHint .icon { width: 58px; height: 58px; margin: 0 auto 10px; color: var(--amber); animation: bob 2.6s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(5px); } }
+  #dropHint .t1 { font-size: 22px; font-weight: 600; }
+  #dropHint .t2 { color: var(--muted); margin-top: 4px; }
+  #dropHint .t3 { color: var(--faint); margin-top: 12px; font-size: 12.5px; }
+  #dropHint kbd { font: 500 12px "JetBrains Mono", monospace; color: var(--amber); }
+
+  /* Full-page drag overlay */
+  #dropOverlay { position: fixed; inset: 10px; border: 2px dashed var(--amber); border-radius: 18px; z-index: 20; display: none; place-items: center;
+    background: rgba(255, 191, 94, .05); font-size: 20px; font-weight: 600; color: var(--amber); pointer-events: none; }
+  body.dragging #dropOverlay { display: grid; }
+
+  /* Side panel */
+  #panel { position: fixed; top: 14px; right: 14px; bottom: 14px; width: var(--panel-w); z-index: 6; display: flex; flex-direction: column;
+    background: var(--glass); backdrop-filter: blur(14px); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  #panel.collapsed { width: auto; bottom: auto; }
+  #panel.collapsed .scroll { display: none; }
+  .phead { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 10px 16px; border-bottom: 1px solid var(--line); }
+  .phead b { font-weight: 600; letter-spacing: .08em; text-transform: uppercase; font-size: 11.5px; color: var(--muted); }
+  .scroll { overflow-y: auto; flex: 1; scrollbar-width: thin; scrollbar-color: #2a3550 transparent; }
+  section { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  section h2 { margin: 0 0 10px; font-size: 11.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+  .btn { background: rgba(255, 255, 255, .05); border: 1px solid var(--line); border-radius: 9px; padding: 6px 11px; cursor: pointer; transition: background .15s, border-color .15s; white-space: nowrap; }
+  .btn:hover { background: rgba(127, 208, 255, .1); border-color: rgba(127, 208, 255, .35); }
+  .btn.primary { background: rgba(255, 191, 94, .14); border-color: rgba(255, 191, 94, .45); color: #ffe2b3; }
+  .btn.primary:hover { background: rgba(255, 191, 94, .24); }
+  .icon-btn { width: 30px; height: 28px; padding: 0; display: inline-grid; place-items: center; }
+  .icon-btn svg { width: 16px; height: 16px; }
+  .icon-btn.off { opacity: .45; }
+
+  #layers { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  #layers:empty::after { content: "No images yet. Drop a telescope image on the globe."; color: var(--faint); font-size: 13px; }
+  .layer { display: grid; grid-template-columns: 62px 1fr; gap: 10px; padding: 10px; border-radius: 12px; background: rgba(255, 255, 255, .03); border: 1px solid var(--line); }
+  .layer.active { border-color: rgba(255, 191, 94, .4); }
+  .layer img { width: 62px; height: 62px; object-fit: cover; border-radius: 8px; background: #000; cursor: pointer; }
+  .layer .name { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .layer .status { font-size: 12.5px; color: var(--muted); margin-top: 2px; display: flex; gap: 6px; align-items: center; }
+  .layer .status.ok { color: var(--green); }
+  .layer .status.bad { color: var(--red); }
+  .layer .status.busy::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--amber); border-right-color: transparent; animation: spin .8s linear infinite; flex: none; }
+  .layer .status .stop { margin-left: auto; flex: none; font: 600 11px "Space Grotesk", sans-serif; color: #ffd28a; background: rgba(255, 191, 94, .12); border: 1px solid rgba(255, 191, 94, .4); border-radius: 6px; padding: 1px 7px; cursor: pointer; }
+  .layer .status .sbtns { margin-left: auto; display: flex; gap: 5px; flex: none; }
+  .layer .status .sbtns .stop { margin-left: 0; }
+  .layer .status .diagb { color: #bfe6ff; background: rgba(127, 208, 255, .1); border-color: rgba(127, 208, 255, .4); }
+  .layer .status .diagb:hover { background: rgba(127, 208, 255, .22) !important; }
+  .layer .status .stop:hover { background: rgba(255, 191, 94, .25); }
+  .layer .detail { font: 11.5px/1.45 "JetBrains Mono", monospace; color: var(--muted); margin-top: 4px; }
+  .layer .time { display: flex; gap: 6px; align-items: center; margin-top: 7px; font-size: 11.5px; color: var(--muted); }
+  .layer .time input { flex: 1; min-width: 0; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); border-radius: 7px; padding: 3px 6px; font: 11.5px "JetBrains Mono", monospace; color-scheme: dark; }
+  .layer .time .utc { font: 600 10.5px "JetBrains Mono", monospace; color: #0a101d; background: var(--cyan); border-radius: 5px; padding: 2px 5px; letter-spacing: .04em; }
+  .layer .time input.bad { border-color: var(--red); box-shadow: 0 0 0 2px rgba(255, 122, 122, .15); }
+  .layer .tfmt { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .layer .tfmt b { color: #bfe6ff; font-weight: 500; font-family: "JetBrains Mono", monospace; }
+  .layer .tnote { font-size: 11px; color: var(--faint); margin-top: 4px; line-height: 1.35; }
+  .layer .tnote .warn { color: #ffd28a; } .layer .tnote .err { color: var(--red); }
+  .layer .time input.missing { border-color: rgba(255, 191, 94, .7); box-shadow: 0 0 0 2px rgba(255, 191, 94, .15); }
+  .layer .detail .warn { color: #ffd28a; font-family: "Space Grotesk", sans-serif; }
+  .layer .tools { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; }
+  .layer .tools { flex-wrap: wrap; row-gap: 8px; }
+  .layer .tools input[type=range] { flex: 1 1 100%; order: -1; margin: 2px 0; }
+  .layer .tools .icon-btn { flex: 1 1 0; min-width: 0; max-width: 40px; }
+  input[type=range] { accent-color: var(--amber); height: 4px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); cursor: pointer; font-size: 12.5px; user-select: none; background: rgba(255, 255, 255, .03); }
+  .chip i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .chip.off { opacity: .4; }
+  .slist { margin-top: 10px; font-size: 12.5px; } .slist summary { cursor: pointer; color: var(--muted); }
+  .sgroup { margin-top: 8px; } .sgroup b { display: block; font-size: 11.5px; font-weight: 600; margin-bottom: 3px; }
+  .site { display: flex; justify-content: space-between; width: 100%; background: transparent; border: 0; padding: 3px 6px; border-radius: 6px; cursor: pointer; color: #c5cede; font-size: 12.5px; text-align: left; }
+  .site:hover { background: rgba(255, 255, 255, .06); } .site span { color: var(--faint); font: 11px "JetBrains Mono", monospace; }
+  .opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 11px; font-size: 13px; color: #c5cede; }
+  .opt input[type=checkbox] { accent-color: var(--amber); width: 16px; height: 16px; }
+  .opt input[type=range] { width: 150px; }
+  #engine { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  #engine .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 8px var(--amber); flex: none; }
+  #engine.ready .dot { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  #engine.err .dot { background: var(--red); }
+  .about { font-size: 12px; color: var(--faint); line-height: 1.5; }
+  .about a { color: var(--muted); }
+
+  /* Readout & hints */
+  #readout { position: fixed; left: 22px; bottom: 18px; z-index: 5; font: 12.5px "JetBrains Mono", monospace; color: var(--muted); pointer-events: none; }
+  #readout b { color: var(--ink); font-weight: 500; }
+  .hints { position: fixed; left: 22px; bottom: 40px; z-index: 5; font-size: 12px; color: var(--faint); pointer-events: none; }
+  #topBtns { position: fixed; left: 22px; top: 92px; z-index: 5; display: flex; gap: 8px; flex-wrap: wrap; max-width: calc(100vw - 44px); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+  .seg button { background: transparent; border: 0; padding: 5px 11px; cursor: pointer; font-size: 12.5px; color: var(--muted); }
+  .seg button.on { background: rgba(255, 191, 94, .16); color: #ffe2b3; }
+  #diag { position: fixed; inset: 0; z-index: 46; background: rgba(2, 4, 8, .72); backdrop-filter: blur(4px); display: none; place-items: center; }
+  #diag.open { display: grid; }
+  #diag .card { width: min(1000px, 95vw); max-height: 92vh; overflow-y: auto; background: #0a101d; border: 1px solid var(--line); border-radius: 18px; padding: 20px 24px; }
+  #diagPics { display: flex; gap: 14px; margin: 14px 0; flex-wrap: wrap; }
+  #diagPics figure { margin: 0; flex: 1 1 200px; max-width: 320px; }
+  #diagPics img, #diagPics canvas { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); background: #000; display: block; }
+  #diagPics figcaption { font-size: 11.5px; color: var(--muted); margin-top: 5px; }
+  #diagText { width: 100%; height: 300px; background: #050810; color: #c9d2e2; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: 11.5px/1.5 "JetBrains Mono", monospace; resize: vertical; white-space: pre; }
+  #view2d { position: fixed; left: 0; top: 0; bottom: 0; right: 0; z-index: 5; box-sizing: border-box; background: var(--bg); display: none; flex-direction: column; }
+  #view2d.open { display: flex; }
+  #view2d .bar { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; flex-wrap: wrap; border-bottom: 1px solid var(--line); background: rgba(8, 12, 22, .9); }
+  #view2d .bar .ttl { min-width: 0; flex: 1 1 200px; }
+  #view2d .bar .ttl b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #view2d .bar .ttl span { font: 500 11.5px "JetBrains Mono", monospace; color: var(--muted); }
+  #view2d .bar label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin: 0 6px; cursor: pointer; }
+  #view2d .bar .zm { font: 500 12px "JetBrains Mono", monospace; color: var(--muted); min-width: 46px; text-align: center; }
+  #v2canvas { flex: 1; width: 100%; min-height: 0; display: block; cursor: grab; touch-action: none; }
+  #v2canvas.grab { cursor: grabbing; }
+  #v2read:not(:empty) { background: rgba(5, 7, 12, .78); border: 1px solid var(--line); border-radius: 8px; padding: 4px 9px; }
+  #v2read { position: absolute; left: 16px; bottom: 12px; font: 500 12px "JetBrains Mono", monospace; color: var(--ink); text-shadow: 0 1px 3px #000; pointer-events: none; }
+  #v2read b { color: var(--amber); }
+  #v2help { position: absolute; right: 16px; bottom: 12px; background: rgba(5, 7, 12, .7); border-radius: 6px; padding: 3px 8px; font-size: 11.5px; color: var(--faint); pointer-events: none; }
+  .layer .tools .t2d { font: 700 11px "JetBrains Mono", monospace; letter-spacing: -.02em; }
+  #searchWrap { position: relative; }
+  #search { width: 230px; height: 100%; box-sizing: border-box; background: rgba(12, 18, 32, .85); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); font: 500 14px "Space Grotesk", sans-serif; padding: 8px 12px; outline: none; }
+  #search:focus { border-color: var(--amber); }
+  #searchRes { position: absolute; top: calc(100% + 6px); left: 0; width: 330px; max-height: 60vh; overflow-y: auto; background: rgba(10, 15, 27, .97); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 40px rgba(0, 0, 0, .55); display: none; padding: 5px; }
+  #searchRes.open { display: block; }
+  #searchRes .sr { padding: 7px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; display: flex; gap: 8px; align-items: baseline; }
+  #searchRes .sr b { font-size: 10px; }
+  #searchRes .sr span { margin-left: auto; color: var(--muted); font-size: 11.5px; white-space: nowrap; padding-left: 10px; }
+  #searchRes .sr.on, #searchRes .sr:hover { background: rgba(255, 191, 94, .12); }
+  #searchRes .none { padding: 9px 10px; color: var(--muted); font-size: 13px; }
+  #measureBtn.on { border-color: var(--amber); color: var(--amber); background: rgba(255, 191, 94, .12); }
+  body.measuring canvas#gl { cursor: crosshair; }
+  #featInfo { position: fixed; left: 22px; top: 146px; z-index: 9; width: 340px; max-width: calc(100vw - 44px); max-height: calc(100vh - 230px); overflow-y: auto; box-sizing: border-box;
+    background: rgba(10, 15, 27, .95); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px 14px; box-shadow: 0 16px 50px rgba(0, 0, 0, .55); display: none; font-size: 13.5px; }
+  #featInfo.open { display: block; }
+  #featInfo .x { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+  #featInfo .x:hover { color: var(--ink); border-color: var(--amber); }
+  #featInfo .fk { font: 600 11px "JetBrains Mono", monospace; letter-spacing: .06em; text-transform: uppercase; margin-right: 30px; }
+  #featInfo .fk a { color: inherit; }
+  #featInfo h3 { margin: 4px 30px 10px 0; font-size: 22px; font-weight: 600; }
+  #featInfo .fr { display: flex; gap: 12px; padding: 4px 0; border-top: 1px solid rgba(255, 255, 255, .05); flex-wrap: wrap; }
+  #featInfo .fr > span { color: var(--muted); width: 82px; flex: none; }
+  #featInfo .fr > b { font-weight: 500; flex: 1; }
+  #featInfo .fr small { color: var(--muted); font-weight: 400; }
+  #featInfo .src2 { color: var(--faint); font-size: 11px; padding: 2px 0 4px; }
+  #featInfo .muted { color: var(--muted); font-weight: 400; }
+  #featInfo .fw { margin-top: 10px; line-height: 1.5; color: #cfd6e4; }
+  #featInfo .fw .src { color: var(--faint); font-size: 11px; margin-top: 4px; }
+  #featInfo .fl { margin-top: 8px; font-size: 12.5px; }
+  #featInfo .fl a { color: #7fd0ff; }
+  #featInfo .fn { color: #cfd6e4; line-height: 1.5; margin: 8px 0 0; }
+  #featInfo .fbtns { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  #measureBar { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 9; display: none; align-items: center; gap: 12px; padding: 9px 12px 9px 16px;
+    background: rgba(10, 15, 27, .95); border: 1px solid var(--amber); border-radius: 14px; box-shadow: 0 14px 40px rgba(0, 0, 0, .55); max-width: calc(100vw - 30px); box-sizing: border-box; }
+  #measureBar.open { display: flex; }
+  #measureBar .ico { font-size: 20px; }
+  #measureBar .mv { min-width: 0; }
+  #msVal { font-size: 15px; } #msVal b { color: var(--amber); font-size: 19px; }
+  #msSub { font: 500 11px "JetBrains Mono", monospace; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #measureBar .seg { display: flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+  #measureBar .seg button { background: transparent; border: 0; color: var(--muted); padding: 6px 10px; font: 600 12.5px "Space Grotesk"; cursor: pointer; }
+  #measureBar .seg button.on { background: rgba(255, 191, 94, .18); color: var(--amber); }
+  #v2measure.on { border-color: var(--amber); color: var(--amber); }
+  @media (max-width: 900px) { #search { width: 150px; } #measureBtn { padding-left: 9px; padding-right: 9px; } #searchRes { width: min(330px, calc(100vw - 40px)); } }
+  #fovOpts { position: fixed; inset: 0; z-index: 47; background: rgba(2, 4, 8, .6); backdrop-filter: blur(3px); display: none; place-items: center; }
+  #fovOpts.open { display: grid; }
+  #fovOpts .card { background: #0a101d; border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; }
+  #fovOpts select { background: rgba(0,0,0,.4); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; color-scheme: dark; }
+  #export { position: fixed; inset: 0; z-index: 47; background: rgba(2, 4, 8, .72); backdrop-filter: blur(4px); display: none; place-items: center; }
+  #export.open { display: grid; }
+  #export .card { width: min(1100px, 95vw); max-height: 92vh; overflow: auto; background: #0a101d; border: 1px solid var(--line); border-radius: 18px; padding: 18px 22px; }
+  #export img { width: 100%; height: auto; display: block; border-radius: 8px; border: 1px solid var(--line); }
+  #export a.btn { text-decoration: none; }
+  #info { position: fixed; inset: 0; z-index: 45; background: rgba(2, 4, 8, .72); backdrop-filter: blur(4px); display: none; place-items: center; }
+  #info.open { display: grid; }
+  #info .card { width: min(760px, 94vw); max-height: 88vh; overflow-y: auto; background: #0a101d; border: 1px solid var(--line); border-radius: 18px; padding: 26px 30px; line-height: 1.55; color: #c9d2e2; scrollbar-width: thin; }
+  #info h2 { margin: 0; font-size: 22px; font-weight: 600; color: var(--ink); }
+  #info h3 { margin: 22px 0 8px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--amber); }
+  #info p { margin: 6px 0; } #info ul { margin: 6px 0; padding-left: 20px; } #info li { margin: 4px 0; }
+  #info a { color: var(--cyan); } #info .by { font: italic 500 17px "Cormorant Garamond", serif; color: var(--muted); margin-top: 2px; }
+  #info .credit { background: rgba(255, 255, 255, .03); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 8px 0; }
+  #info .credit b { color: var(--ink); } #info small { color: var(--muted); }
+  #adjustBar { position: fixed; left: calc((100vw - var(--panel-w) - 28px) / 2); bottom: 22px; transform: translateX(-50%); z-index: 25; display: none; gap: 14px; align-items: center;
+    background: rgba(12, 18, 32, .92); backdrop-filter: blur(10px); border: 1px solid rgba(255, 191, 94, .45); border-radius: 14px; padding: 10px 12px 10px 16px; font-size: 12.5px; color: var(--muted); max-width: calc(100vw - var(--panel-w) - 60px); }
+  #adjustBar.open { display: flex; }
+  #adjustBar b { color: #ffe2b3; font-weight: 600; } #adjustBar kbd { font: 500 11px "JetBrains Mono", monospace; color: var(--ink); background: rgba(255,255,255,.08); border-radius: 4px; padding: 0 4px; }
+  #adjustBar .abtns { display: flex; gap: 6px; flex: none; } #adjustBar .abtns .btn { padding: 5px 9px; }
+  .icon-btn.on { background: rgba(255, 191, 94, .2); border-color: rgba(255, 191, 94, .6); color: #ffe2b3; }
+  @media (max-width: 900px) { #adjustBar { left: 50%; bottom: auto; top: 70px; max-width: 96vw; flex-wrap: wrap; } }
+  #toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 30; background: rgba(20, 28, 46, .95); border: 1px solid var(--line);
+    padding: 9px 16px; border-radius: 10px; font-size: 13px; opacity: 0; transition: opacity .3s; pointer-events: none; max-width: 80vw; }
+  #toast.show { opacity: 1; }
+
+  /* Manual alignment modal */
+  #modal { position: fixed; inset: 0; z-index: 40; background: rgba(2, 4, 8, .72); backdrop-filter: blur(4px); display: none; place-items: center; }
+  #modal.open { display: grid; }
+  .dialog { width: min(1180px, 94vw); height: min(780px, 90vh); background: #0a101d; border: 1px solid var(--line); border-radius: 18px; display: grid; grid-template-rows: auto 1fr; overflow: hidden; }
+  .dialog header { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  .dialog header b { font-size: 16px; font-weight: 600; }
+  .dialog .body { display: grid; grid-template-columns: 1fr 320px; min-height: 0; }
+  .imgwrap { position: relative; background: #000; min-height: 0; }
+  #alignCanvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+  .side { padding: 16px; border-left: 1px solid var(--line); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; font-size: 13px; color: #c5cede; }
+  .side p { margin: 0; color: var(--muted); }
+  #pairs { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+  #pairs li { font-family: "JetBrains Mono", monospace; font-size: 12px; }
+  #pairs li button { margin-left: 6px; padding: 0 6px; font-size: 11px; }
+  .pending { display: flex; gap: 6px; }
+  .pending input, .side select { flex: 1; background: rgba(0, 0, 0, .4); border: 1px solid rgba(255, 191, 94, .5); border-radius: 8px; padding: 6px 9px; color-scheme: dark; }
+  .side select { border-color: var(--line); }
+  #alignMsg { font-size: 12.5px; min-height: 1.4em; }
+  #alignMsg.bad { color: var(--red); }
+
+  @media (max-width: 900px) {
+    :root { --panel-w: 100vw; }
+    #panel, #panel.collapsed { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 45vh; }
+    #topBtns { left: 10px; top: 76px; gap: 6px; } #topBtns .btn { padding: 7px 10px; font-size: 13px; }
+    #featInfo { top: 168px; bottom: auto; left: 10px; max-height: calc(100vh - 260px); }
+    #measureBar { bottom: 84px; } #msSub { display: none; }
+    .brand h1 { font-size: 17px; } .brand svg { width: 42px; height: 42px; }
+    .hints, #readout { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="labels"></canvas>
+
+<header class="brand">
+  <svg viewBox="0 0 64 64" aria-hidden="true">
+    <defs>
+      <radialGradient id="lg-moon" cx="38%" cy="34%" r="70%">
+        <stop offset="0" stop-color="#fff3d6"/><stop offset=".55" stop-color="#ffc56b"/><stop offset="1" stop-color="#9a5b12"/>
+      </radialGradient>
+      <mask id="lg-cres"><rect width="64" height="64" fill="#fff"/><circle cx="41" cy="27" r="17" fill="#000"/></mask>
+      <clipPath id="lg-disc"><circle cx="32" cy="32" r="19"/></clipPath>
+    </defs>
+    <circle cx="32" cy="32" r="30" fill="#0b1222" stroke="#2a3a5c" stroke-width="1"/>
+    <g clip-path="url(#lg-disc)">
+      <circle cx="32" cy="32" r="19" fill="#1a2438"/>
+      <circle cx="32" cy="32" r="19" fill="url(#lg-moon)" mask="url(#lg-cres)"/>
+      <g fill="none" stroke="#7a4a10" stroke-width="1.1" opacity=".75" mask="url(#lg-cres)">
+        <circle cx="22" cy="38" r="3.6"/><circle cx="27" cy="46" r="2.2"/><circle cx="18.5" cy="29" r="1.6"/>
+      </g>
+      <g fill="none" stroke="#7fd0ff" stroke-width=".5" opacity=".35">
+        <ellipse cx="32" cy="32" rx="8" ry="19"/><ellipse cx="32" cy="32" rx="15" ry="19"/><line x1="13" y1="32" x2="51" y2="32"/>
+        <ellipse cx="32" cy="32" rx="19" ry="6.5"/>
+      </g>
+    </g>
+    <circle cx="32" cy="32" r="24.5" fill="none" stroke="#7fd0ff" stroke-width="1.2" stroke-dasharray="2 3.2" opacity=".8"/>
+    <g stroke="#7fd0ff" stroke-width="1.6" stroke-linecap="round">
+      <line x1="32" y1="3.5" x2="32" y2="9.5"/><line x1="32" y1="54.5" x2="32" y2="60.5"/>
+      <line x1="3.5" y1="32" x2="9.5" y2="32"/><line x1="54.5" y1="32" x2="60.5" y2="32"/>
+    </g>
+    <circle cx="22" cy="38" r="6.2" fill="none" stroke="#ffbf5e" stroke-width="1.3"/>
+    <line x1="26.5" y1="42.5" x2="33" y2="49" stroke="#ffbf5e" stroke-width="2.2" stroke-linecap="round"/>
+  </svg>
+  <div>
+    <h1>The <span>Lunar</span> Image Inspector <small class="ver">v1.2</small></h1>
+    <p class="by">by Rudi Bjørn Rasmussen</p>
+  </div>
+</header>
+
+<div id="topBtns">
+  <button id="resetView" class="btn" title="Reset view">⟲ Reset view</button>
+  <button id="infoBtn" class="btn" title="About this page and credits"><b style="font-family:Georgia,serif;font-style:italic;color:var(--amber)">i</b>&nbsp; About &amp; credits</button>
+  <button id="measureBtn" class="btn" title="Ruler: measure distances on the Moon (M)">📏 Measure</button>
+  <div id="searchWrap"><input id="search" type="search" placeholder="Search features…  /" autocomplete="off" spellcheck="false" aria-label="Search for a lunar feature or landing site"><div id="searchRes"></div></div>
+</div>
+<div id="featInfo" role="dialog" aria-label="Feature information"></div>
+<div id="measureBar">
+  <span class="ico">📏</span>
+  <div class="mv"><div id="msVal"></div><div id="msSub"></div></div>
+  <div class="seg"><button data-u="km">km</button><button data-u="mi">mi</button></div>
+  <button class="btn" id="msClear" title="Remove the ruler and start again">Clear</button>
+  <button class="btn" id="msClose" title="Stop measuring (Esc)">✕</button>
+</div>
+
+<div id="dropHint" title="Click to choose an image">
+  <div class="ring"></div>
+  <div class="inner">
+    <button class="x" id="dropHintClose" title="Close – you can still drop images anywhere, or use + Add image">✕</button>
+    <svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M24 6v24"/><path d="M15 21l9 9 9-9"/><path d="M8 32v6a4 4 0 0 0 4 4h24a4 4 0 0 0 4-4v-6"/>
+    </svg>
+    <div class="t1">Drop a moon image here</div>
+    <div class="t2">or click to browse your files</div>
+    <div class="t3">Telescope images · full disc or close-up<br>any rotation · mirrored or not · <kbd>JPG</kbd> <kbd>PNG</kbd> <kbd>TIFF</kbd> <kbd>FITS</kbd></div>
+  </div>
+</div>
+
+<aside id="panel">
+  <div class="phead"><b>Inspector</b>
+    <div style="display:flex;gap:6px">
+      <button class="btn primary" id="addBtn">+ Add image</button>
+      <button class="btn icon-btn" id="collapseBtn" title="Collapse panel">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6l4 4 4-4"/></svg></button>
+    </div>
+  </div>
+  <div class="scroll">
+    <section>
+      <h2>Images</h2>
+      <ul id="layers"></ul>
+    </section>
+    <section>
+      <h2>Labels <span id="labelCount" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h2>
+      <div class="chips" id="chips"></div>
+      <label class="opt">Only features inside images <input type="checkbox" id="optInside" checked></label>
+      <label class="opt">Crater outlines <input type="checkbox" id="optRings" checked></label>
+      <label class="opt">Label density <input type="range" id="optDensity" min="0" max="100" value="55"></label>
+      <label class="opt">Reference map (LRO, 8K) <input type="checkbox" id="optRef" checked></label>
+      <label class="opt">Reference map opacity <input type="range" id="optRefOp" min="3" max="100" value="10"></label>
+    </section>
+    <section>
+      <h2>Landing sites</h2>
+      <label class="opt" style="margin-top:0">Show landing sites <input type="checkbox" id="optSites" checked></label>
+      <label class="opt">Only inside images <input type="checkbox" id="optSitesInside" checked></label>
+      <div class="chips" id="siteChips" style="margin-top:10px"></div>
+      <details class="slist"><summary>All sites – click one to fly there</summary><div id="siteList"></div></details>
+    </section>
+    <section>
+      <h2>View</h2>
+      <div class="opt" style="margin-top:0">Orientation
+        <span class="seg" id="orient"><button data-v="north" class="on">North up</button><button data-v="south">South up</button></span></div>
+      <label class="opt">Mirror view (as in a star diagonal) <input type="checkbox" id="optMirror"></label>
+      <label class="opt">Latitude / longitude labels <input type="checkbox" id="optGrid" checked></label>
+      <label class="opt">North &amp; south pole markers <input type="checkbox" id="optPoles" checked></label>
+      <button class="btn" id="exportView" style="margin-top:12px;width:100%">⇩ Export current view as PNG…</button>
+      <button class="btn" id="clearSettings" style="margin-top:8px;width:100%" title="Forget the settings remembered in this browser and go back to the defaults">↺ Clear saved settings</button>
+    </section>
+    <section>
+      <div id="engine"><span class="dot"></span><span id="engineMsg">Starting…</span></div>
+    </section>
+    <section class="about">
+      Placement works by rendering the Moon as it looked at the time of your image (LRO albedo + LOLA elevation, lit by the Sun’s position) and matching features with OpenCV running in WebAssembly. Everything happens in your browser; images are never uploaded.
+      Feature names: IAU Gazetteer of Planetary Nomenclature (9,036 features).
+    </section>
+  </div>
+</aside>
+
+<div class="hints">Drag to rotate · Scroll / pinch to zoom · Double-click to fly there</div>
+<div id="readout"></div>
+<div id="dropOverlay">Release to add image</div>
+<div id="toast"></div>
+<div id="adjustBar">
+  <div class="atxt"><b>Adjusting <span id="adjName"></span></b><br>
+    Drag to move · drag a <b>corner</b> to resize · drag the <b>knob</b> on top to rotate · or <kbd>Shift</kbd>+drag / <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+drag</div>
+  <div class="abtns">
+    <button class="btn" data-j="rl" title="Rotate 2° counter-clockwise">⟲</button>
+    <button class="btn" data-j="rr" title="Rotate 2° clockwise">⟳</button>
+    <button class="btn" data-j="sm" title="Smaller">−</button>
+    <button class="btn" data-j="sp" title="Larger">+</button>
+    <button class="btn" data-j="mir" title="Flip the image (mirrored / not mirrored)">⇋ Mirror</button>
+    <button class="btn" data-j="snap" title="Fine-align from the current position: matches small details against a high-resolution rendering">✦ Snap to fit</button>
+    <button class="btn" data-j="reset" title="Back to the automatic placement">Reset</button>
+    <button class="btn primary" data-j="done">Done</button>
+  </div>
+</div>
+<input type="file" id="file" accept="image/*,.fit,.fits,.fts,.fz,.gz,.tif,.tiff" multiple hidden>
+
+<div id="modal">
+  <div class="dialog">
+    <header><b id="alignTitle">Align manually</b><button class="btn" id="alignClose">Close</button></header>
+    <div class="body">
+      <div class="imgwrap"><canvas id="alignCanvas"></canvas></div>
+      <div class="side">
+        <p>Click a feature you recognise in the image, then type its name. Add <b>3 or more</b> points (or 2 if you set mirroring below). Scroll to zoom, drag to pan.</p>
+        <div class="pending" id="pending" hidden>
+          <input id="pendingName" list="featList" placeholder="Feature name, e.g. Tycho" autocomplete="off">
+          <button class="btn primary" id="pendingAdd">Add</button>
+        </div>
+        <ol id="pairs"></ol>
+        <label class="opt" style="margin:0">Image is mirrored
+          <select id="mirSel" style="flex:0 0 120px"><option value="auto">Auto-detect</option><option value="no">No</option><option value="yes">Yes (diagonal)</option></select></label>
+        <div id="alignMsg"></div>
+        <div style="display:flex;gap:8px;margin-top:auto">
+          <button class="btn" id="alignClear">Clear points</button>
+          <button class="btn primary" id="alignApply" style="flex:1">Apply placement</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<datalist id="featList"></datalist>
+<div id="view2d">
+  <div class="bar">
+    <div class="ttl"><b id="v2name"></b><span id="v2info"></span></div>
+    <label><input type="checkbox" id="v2labels" checked> Annotations</label>
+    <button class="btn icon-btn" id="v2out" title="Zoom out (−)">−</button><span class="zm" id="v2zoom">100%</span><button class="btn icon-btn" id="v2in" title="Zoom in (+)">+</button>
+    <button class="btn" id="v2fit" title="Fit the whole image (0)">Fit</button>
+    <button class="btn" id="v2one" title="Actual pixels">1:1</button>
+    <button class="btn" id="v2measure" title="Ruler: measure distances in the image (M)">📏 Measure</button>
+    <button class="btn" id="v2png" title="Save the image with names and outlines as PNG">Export PNG…</button>
+    <button class="btn" id="v2close" title="Back to the globe (Esc)">✕ Back to globe</button>
+  </div>
+  <canvas id="v2canvas"></canvas>
+  <div id="v2read"></div>
+  <div id="v2help">Drag to pan · scroll or pinch to zoom · double-click to zoom in · label settings in the panel apply here</div>
+</div>
+<div id="fovOpts"><div class="card" style="width:min(460px,94vw)">
+  <h2 style="font-size:17px;margin:0 0 6px">Export current view</h2>
+  <p class="about" style="margin:0 0 12px">Saves what you see left of the panel – your images, labels and the reference map behind them – re-rendered at high resolution.</p>
+  <label class="opt">Resolution <select id="fovScale"><option value="2">2× screen</option><option value="3" selected>3× screen</option><option value="4">4× screen</option></select></label>
+  <label class="opt">Reference map <select id="fovRef"><option value="full">Full brightness</option><option value="screen">As on screen</option><option value="none">Off</option></select></label>
+  <label class="opt">Labels, outlines, grid &amp; landing sites <input type="checkbox" id="fovLabels" checked></label>
+  <div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end"><button class="btn" id="fovCancel">Cancel</button><button class="btn primary" id="fovGo">⇩ Export PNG</button></div>
+</div></div>
+<div id="export"><div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+    <h2 style="font-size:17px;margin:0">PNG export</h2>
+    <div style="display:flex;gap:8px"><button class="btn primary" id="expSave">⇩ Download PNG</button><a id="expLink" download="export.png" hidden></a><button class="btn" id="expClose">Close</button></div>
+  </div>
+  <p class="about" style="margin:8px 0 12px"><span id="expName"></span> · If the download does not start, right-click the picture and choose “Save image as…”.</p>
+  <img id="expImg" alt="Exported picture">
+</div></div>
+<div id="diag"><div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+    <h2 id="diagTitle" style="font-size:17px">Diagnostics</h2>
+    <div style="display:flex;gap:8px"><button class="btn" id="diagRerun">Re-run placement</button><button class="btn primary" id="diagCopy">Copy report</button><button class="btn" id="diagClose">Close</button></div>
+  </div>
+  <div id="diagPics"></div>
+  <textarea id="diagText" readonly spellcheck="false"></textarea>
+  <p class="about" style="margin:8px 0 0">The report contains no image data – only sizes, times, settings and match scores. Copy it and paste it into the chat if an image will not place.</p>
+</div></div>
+
+<div id="info"><div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px">
+    <div><h2>The Lunar Image Inspector <small style="font:500 12px 'JetBrains Mono',monospace;color:var(--muted)">v1.2</small></h2><div class="by">by Rudi Bjørn Rasmussen · <a href="https://astronet.dk/lunar-image-inspector/" target="_blank" rel="noopener">astronet.dk/lunar-image-inspector</a></div></div>
+    <button class="btn" id="infoClose">Close</button>
+  </div>
+
+  <h3>What it does</h3>
+  <p>Drop your own telescope image of the Moon – a full disc or a close-up, at any rotation, mirrored or not – and the page works out by itself which part of the Moon it shows. The image is draped onto the 3D globe in the right place, and every named feature inside it is labelled: craters, satellite craters, maria, mountains, rilles and more.</p>
+
+  <h3>How to use it</h3>
+  <ul>
+    <li><b>Add images:</b> drag them onto the page or use <i>+ Add image</i>. You can add as many as you like. JPG, PNG, WEBP, TIFF (8/16/32-bit) and FITS are supported – including tile-compressed FITS (GZIP or Rice, e.g. from Astroart, fpack or PixInsight) and gzipped .fits.gz; 16/32-bit data is stretched automatically, and a FITS DATE-OBS keyword is used as the observation time (UTC).</li>
+    <li><b>Move around:</b> drag to rotate, scroll or pinch to zoom, double-click to fly to a spot. The readout at the bottom left shows latitude, longitude and the feature under the pointer.</li>
+    <li><b>Observation time – always in UTC:</b> the time field and its calendar picker are in <b>UTC (Universal Time)</b>, not your local time; the line below the field repeats the value as <code>YYYY-MM-DD HH:MM:SS</code>. Times read from the photo’s EXIF data or a phone-style file name are taken as your local time and converted to UTC; WinJUPOS-style names (<code>2026-11-20-1500_9</code>) are already UTC. Danish winter time is UTC+1 and summer time UTC+2, so 22:25 in Copenhagen in winter is 21:25 UTC. If no date is found, the field is highlighted – entering the time makes placement much faster and more reliable, and re-runs it automatically.</li>
+    <li><b>Image controls:</b> fly to the image, show/hide it, change its opacity, place it manually, re-run automatic placement, or remove it.</li>
+    <li><b>Adjust on the globe</b> (move button, four arrows): drag the image to move it over the Moon, drag a corner handle to resize it and the round knob above the top edge to rotate it – or use <kbd>Shift</kbd>+drag to rotate and <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+drag (or +scroll) to resize. The toolbar also has rotate, size, mirror and reset buttons. This also works for images that could not be placed automatically. <b>Snap to fit</b> then fine-aligns it from where you put it (needs the observation time).</li>
+    <li><b>Search</b> (box at the top, or press <kbd>/</kbd>): type part of a name – craters, maria, mountains, rilles or landing sites – and pick one to fly there.</li>
+    <li><b>Feature info:</b> click a name (or a spot inside a crater) on the globe or in the 2D view for its type, position and diameter, the depth or height estimated from NASA LOLA elevation data, and a short description from Wikipedia (needs an internet connection).</li>
+    <li><b>📏 Measure</b> (or <kbd>M</kbd>): click two points on the globe or in the 2D view to measure the distance along the surface in km or miles; drag the end points to adjust.</li>
+    <li><b>2D view</b> (the <i>2D</i> button in an image’s row): shows the image itself, flat and unwarped, with crater outlines, names, landing sites and grid drawn on it. Drag to pan, scroll or pinch to zoom; the readout shows latitude, longitude and the feature under the pointer. The label settings in the panel apply live, and <i>Export PNG…</i> saves the annotated image.</li>
+    <li><b>Export:</b>  the download button in an image’s row saves that image as a PNG with crater outlines, names, landing sites and the lat/lon grid (using your label settings) – a preview opens first, and nothing is saved until you press <i>Download PNG</i>; <i>Export current view as PNG</i> saves exactly the area you are looking at – your images plus the reference map around and behind them – at 2–4× screen resolution, with the reference map at full brightness, as on screen, or off. Exported PNGs carry the program name, version and web address in their metadata (PNG text chunks and EXIF).</li>
+    <li><b>Settings</b> (labels, landing sites, view, reference map) are remembered in this browser only (local storage – the page sets no cookies). <i>Clear saved settings</i> forgets them and restores the defaults.</li>
+    <li><b>Diagnose</b> (the small <i>Diagnose</i> button next to each image’s status, or the wavy-line button): shows what the analysis tried – the rendered reference, where it matched and the scores – with a report you can copy.</li>
+    <li><b>Align by craters</b> (pin button): click 3 features you recognise in your image and type their names.</li>
+    <li><b>Landing sites:</b> flags mark every successful soft landing (optionally only those inside your images) – Apollo, Luna, Surveyor, Chang’e, Chandrayaan, SLIM and commercial landers – grouped by programme and switchable. Hover a flag for date and details, or pick a site from the list to fly there.</li>
+    <li><b>Reference map:</b> an 8K LRO map of the whole Moon with LOLA relief shading, with adjustable opacity – handy for orientation and for checking a placement.</li>
+    <li><b>Labels:</b> filter feature types, show only features inside your images or across the whole globe, and adjust label density.</li>
+    <li><b>View:</b> north up or south up, a mirrored view (to match what you see through a star diagonal), latitude/longitude labels and pole markers.</li>
+  </ul>
+
+  <h3>How it works</h3>
+  <p>For the time of your image, the page computes where the Sun and Earth were as seen from the Moon (libration and sub-solar point, after Jean Meeus, <i>Astronomical Algorithms</i>). It then renders the Moon as it looked at that moment – NASA surface brightness plus elevation data, with shading and cast shadows – and matches your image to that rendering with ORB features – and, for difficult close-ups, the slower but more robust SIFT features – plus RANSAC (OpenCV compiled to WebAssembly). Both the normal and the mirrored image are tried, and an image correlation check confirms the result. Finally the matched features are used to fit the Moon’s libration (its apparent wobble), and a fine alignment compares small patches of your image with a high-resolution rendering (LOLA 16 px/degree) to build a correction mesh, so craters line up to within a few kilometres – also near the limb. Without a timestamp, the page first tries the lighting of your other placed images (often from the same night), then searches the lighting angle. Close-ups that still fail are searched once more at high resolution in the band next to the terminator for every lighting (SIFT) – this can take a minute or two, so entering the time is still the fastest. Everything runs in your browser; your images are never uploaded.</p>
+
+  <h3>Credits &amp; data sources – please keep these if you publish or share the page</h3>
+  <div class="credit"><b>Lunar surface map (albedo)</b> – used for placement and for the reference map, which also has LOLA relief shading added<br>NASA’s Scientific Visualization Studio, “CGI Moon Kit” (Ernie Wright), based on Lunar Reconnaissance Orbiter Camera (LROC) Wide Angle Camera data.<br>
+    Credit: <i>NASA’s Scientific Visualization Studio; LROC: NASA / GSFC / Arizona State University.</i><br>
+    <small>NASA material is generally not copyrighted, but NASA asks to be acknowledged as the source.</small> <a href="https://svs.gsfc.nasa.gov/4720" target="_blank" rel="noopener">svs.gsfc.nasa.gov/4720</a></div>
+  <div class="credit"><b>Lunar elevation model</b><br>Lunar Orbiter Laser Altimeter (LOLA) on LRO, via the NASA SVS CGI Moon Kit.<br>
+    Credit: <i>NASA / GSFC / MIT – LOLA Science Team.</i></div>
+  <div class="credit"><b>Feature names and positions</b><br>Gazetteer of Planetary Nomenclature, International Astronomical Union (IAU) Working Group for Planetary System Nomenclature (WGPSN), maintained by the USGS Astrogeology Science Center. <a href="https://planetarynames.wr.usgs.gov/" target="_blank" rel="noopener">planetarynames.wr.usgs.gov</a><br>
+    The extract used here was taken from CosmoScout VR, German Aerospace Center (DLR), licensed CC BY 4.0 – attribution required.</div>
+  <div class="credit"><b>Feature descriptions</b><br>Short summaries are loaded live from Wikipedia (CC BY-SA 4.0) when you open a feature, with a link to the full article; depths and heights are this page’s own estimates from the LOLA elevation model.</div>
+  <div class="credit"><b>Landing sites</b><br>Positions from LRO/LROC site identifications (NASA / GSFC / Arizona State University) and the space agencies’ and companies’ published landing coordinates.</div>
+  <div class="credit"><b>Software</b><br>
+    three.js – © three.js authors, MIT License (keep the copyright and licence notice).<br>
+    UTIF.js – © Photopea, MIT License; pako – © Vitaly Puzrin & Andrei Tuputcyn, MIT License (TIFF reading).<br>
+    OpenCV – © OpenCV team, Apache License 2.0; custom WebAssembly build of OpenCV 4.10 (core, imgproc, features2d incl. SIFT, calib3d), Apache License 2.0 (keep the licence and notices).<br>
+    Fonts: Space Grotesk, Cormorant Garamond and JetBrains Mono – SIL Open Font License, via Google Fonts.</div>
+  <p><small>Required attribution: DLR/CosmoScout VR (CC BY 4.0) and the MIT / Apache licence notices of three.js and OpenCV when you redistribute the code. Requested attribution: NASA, LROC/ASU, LOLA, the IAU/USGS Gazetteer. The downloadable version includes a CREDITS.txt file with this list. This is a practical summary, not legal advice.</small></p>
+  <p><small>Concept and page: Rudi Bjørn Rasmussen. Built with Claude.</small></p>
+</div></div>
+
+<script src="lib/pako_inflate.min.js?v=1.2"></script>
+<script src="lib/UTIF.js?v=1.2"></script>
+<script src="js/formats.js?v=1.2"></script>
+<script type="module" src="js/app.js?v=1.2"></script>
+</body>
+</html>
