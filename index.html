@@ -135,7 +135,13 @@
   #readout { position: fixed; left: 22px; bottom: 18px; z-index: 5; font: 12.5px "JetBrains Mono", monospace; color: var(--muted); pointer-events: none; }
   #readout b { color: var(--ink); font-weight: 500; }
   .hints { position: fixed; left: 22px; bottom: 40px; z-index: 5; font-size: 12px; color: var(--faint); pointer-events: none; }
-  #topBtns { position: fixed; left: 22px; top: 92px; z-index: 5; display: flex; gap: 8px; flex-wrap: wrap; max-width: calc(100vw - 44px); }
+  /* toolbar on the title row, collapsible */
+  #topBtns { display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch; pointer-events: auto; }
+  .brand .tb { display: flex; align-items: center; gap: 8px; margin-left: 10px; }
+  .brand .tb .btn { background: rgba(12, 18, 32, .92); }
+  #tbToggle { pointer-events: auto; width: 30px; height: 36px; padding: 0; font-size: 18px; line-height: 1; flex: none; }
+  .brand.tb-collapsed #topBtns { display: none; }
+  .brand { right: calc(var(--panel-w) + 50px); flex-wrap: wrap; row-gap: 8px; }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
   .seg button { background: transparent; border: 0; padding: 5px 11px; cursor: pointer; font-size: 12.5px; color: var(--muted); }
   .seg button.on { background: rgba(255, 191, 94, .16); color: #ffe2b3; }
@@ -163,7 +169,7 @@
   #v2help { position: absolute; right: 16px; bottom: 12px; background: rgba(5, 7, 12, .7); border-radius: 6px; padding: 3px 8px; font-size: 11.5px; color: var(--faint); pointer-events: none; }
   .layer .tools .t2d { font: 700 11px "JetBrains Mono", monospace; letter-spacing: -.02em; }
   #searchWrap { position: relative; }
-  #search { width: 230px; height: 100%; box-sizing: border-box; background: rgba(12, 18, 32, .85); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); font: 500 14px "Space Grotesk", sans-serif; padding: 8px 12px; outline: none; }
+  #search { width: 200px; height: 100%; box-sizing: border-box; background: rgba(12, 18, 32, .85); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); font: 500 14px "Space Grotesk", sans-serif; padding: 8px 12px; outline: none; }
   #search:focus { border-color: var(--amber); }
   #searchRes { position: absolute; top: calc(100% + 6px); left: 0; width: 330px; max-height: 60vh; overflow-y: auto; background: rgba(10, 15, 27, .97); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 40px rgba(0, 0, 0, .55); display: none; padding: 5px; }
   #searchRes.open { display: block; }
@@ -174,7 +180,7 @@
   #searchRes .none { padding: 9px 10px; color: var(--muted); font-size: 13px; }
   #measureBtn.on { border-color: var(--amber); color: var(--amber); background: rgba(255, 191, 94, .12); }
   body.measuring canvas#gl { cursor: crosshair; }
-  #featInfo { position: fixed; left: 22px; top: 146px; z-index: 9; width: 340px; max-width: calc(100vw - 44px); max-height: calc(100vh - 230px); overflow-y: auto; box-sizing: border-box;
+  #featInfo { position: fixed; left: 22px; top: 96px; z-index: 9; width: 340px; max-width: calc(100vw - 44px); max-height: calc(100vh - 230px); overflow-y: auto; box-sizing: border-box;
     background: rgba(10, 15, 27, .95); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px 14px; box-shadow: 0 16px 50px rgba(0, 0, 0, .55); display: none; font-size: 13.5px; }
   #featInfo.open { display: block; }
   #featInfo .x { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
@@ -258,7 +264,7 @@
   @media (max-width: 900px) {
     :root { --panel-w: 100vw; }
     #panel, #panel.collapsed { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 45vh; }
-    #topBtns { left: 10px; top: 76px; gap: 6px; } #topBtns .btn { padding: 7px 10px; font-size: 13px; }
+    .brand { left: 10px; right: 10px; top: 10px; } .brand .tb { margin-left: 0; align-items: flex-start; flex: 1 1 100%; } #topBtns { gap: 6px; flex: 1; } #topBtns .btn { padding: 7px 10px; font-size: 13px; }
     #featInfo { top: 168px; bottom: auto; left: 10px; max-height: calc(100vh - 260px); }
     #measureBar { bottom: 84px; } #msSub { display: none; }
     .brand h1 { font-size: 17px; } .brand svg { width: 42px; height: 42px; }
@@ -300,17 +306,18 @@
     <line x1="26.5" y1="42.5" x2="33" y2="49" stroke="#ffbf5e" stroke-width="2.2" stroke-linecap="round"/>
   </svg>
   <div>
-    <h1>The <span>Lunar</span> Image Inspector <small class="ver">v1.2</small></h1>
+    <h1>The <span>Lunar</span> Image Inspector <small class="ver">v1.2.1</small></h1>
     <p class="by">by Rudi Bjørn Rasmussen</p>
   </div>
-</header>
-
+<div class="tb"><button id="tbToggle" class="btn icon-btn" title="Hide the toolbar" aria-expanded="true">‹</button>
 <div id="topBtns">
   <button id="resetView" class="btn" title="Reset view">⟲ Reset view</button>
   <button id="infoBtn" class="btn" title="About this page and credits"><b style="font-family:Georgia,serif;font-style:italic;color:var(--amber)">i</b>&nbsp; About &amp; credits</button>
   <button id="measureBtn" class="btn" title="Ruler: measure distances on the Moon (M)">📏 Measure</button>
   <div id="searchWrap"><input id="search" type="search" placeholder="Search features…  /" autocomplete="off" spellcheck="false" aria-label="Search for a lunar feature or landing site"><div id="searchRes"></div></div>
-</div>
+</div></div>
+</header>
+
 <div id="featInfo" role="dialog" aria-label="Feature information"></div>
 <div id="measureBar">
   <span class="ico">📏</span>
@@ -469,7 +476,7 @@
 
 <div id="info"><div class="card">
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px">
-    <div><h2>The Lunar Image Inspector <small style="font:500 12px 'JetBrains Mono',monospace;color:var(--muted)">v1.2</small></h2><div class="by">by Rudi Bjørn Rasmussen · <a href="https://astronet.dk/lunar-image-inspector/" target="_blank" rel="noopener">astronet.dk/lunar-image-inspector</a></div></div>
+    <div><h2>The Lunar Image Inspector <small style="font:500 12px 'JetBrains Mono',monospace;color:var(--muted)">v1.2.1</small></h2><div class="by">by Rudi Bjørn Rasmussen · <a href="https://astronet.dk/lunar-image-inspector/" target="_blank" rel="noopener">astronet.dk/lunar-image-inspector</a></div></div>
     <button class="btn" id="infoClose">Close</button>
   </div>
 
@@ -519,9 +526,9 @@
   <p><small>Concept and page: Rudi Bjørn Rasmussen. Built with Claude.</small></p>
 </div></div>
 
-<script src="lib/pako_inflate.min.js?v=1.2"></script>
-<script src="lib/UTIF.js?v=1.2"></script>
-<script src="js/formats.js?v=1.2"></script>
-<script type="module" src="js/app.js?v=1.2"></script>
+<script src="lib/pako_inflate.min.js?v=1.2.1"></script>
+<script src="lib/UTIF.js?v=1.2.1"></script>
+<script src="js/formats.js?v=1.2.1"></script>
+<script type="module" src="js/app.js?v=1.2.1"></script>
 </body>
 </html>

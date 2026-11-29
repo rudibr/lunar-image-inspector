@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../lib/OrbitControls.js';
 
-const APP_VERSION = '1.2';
-const BUILD = '1.2'; // must match js/worker.js – both files are always uploaded together
+const APP_VERSION = '1.2.1';
+const BUILD = '1.2.1'; // must match js/worker.js – both files are always uploaded together
 const RAD = Math.PI / 180, MOON_KM = 1737.4;
 const $ = s => document.querySelector(s);
 
@@ -2024,6 +2024,14 @@ canvas.addEventListener('pointermove', ev => {
 const msUp = ev => { if (MS.drag && MS.drag.id === ev.pointerId) { MS.drag = null; controls.enabled = true; ev.stopImmediatePropagation(); } };
 canvas.addEventListener('pointerup', msUp, true); canvas.addEventListener('pointercancel', msUp, true);
 $('#measureBtn').onclick = () => setMeasure(!MS.on);
+// collapsible toolbar on the title row (remembered)
+function setToolbar(open) {
+  $('.brand').classList.toggle('tb-collapsed', !open); const t = $('#tbToggle');
+  t.textContent = open ? '‹' : '›'; t.title = open ? 'Hide the toolbar' : 'Show the toolbar (Reset view, About, Measure, Search)'; t.setAttribute('aria-expanded', open);
+  try { localStorage.setItem('lii-toolbar', open ? '1' : '0'); } catch (e) {}
+}
+$('#tbToggle').onclick = () => setToolbar($('.brand').classList.contains('tb-collapsed'));
+try { setToolbar(localStorage.getItem('lii-toolbar') !== '0'); } catch (e) { setToolbar(true); }
 $('#v2measure').onclick = () => setMeasure(!MS.on);
 $('#msClose').onclick = () => setMeasure(false);
 $('#msClear').onclick = () => { MS.pts = []; measureUI(); dirty = true; if (V2.L) draw2D(); };
@@ -2032,7 +2040,7 @@ addEventListener('keydown', e => {
   if (e.target.matches('input,textarea')) return;
   if (e.key === 'Escape') { if (MS.on) setMeasure(false); else if (FI.f || FI.site) closeFeature(); }
   if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey) setMeasure(!MS.on);
-  if (e.key === '/' ) { e.preventDefault(); $('#search').focus(); }
+  if (e.key === '/') { e.preventDefault(); setToolbar(true); $('#search').focus(); }
 });
 let toastT; function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 4200); }
 
@@ -2073,7 +2081,7 @@ $('#panel').addEventListener('change', () => setTimeout(saveSettings, 0));
 $('#panel').addEventListener('input', () => setTimeout(saveSettings, 0));
 $('#panel').addEventListener('click', e => { if (e.target.closest('.chip, #orient button')) setTimeout(saveSettings, 0); });
 $('#clearSettings').onclick = () => {
-  try { localStorage.removeItem(SETTINGS_KEY); } catch (e) { /* */ }
+  try { localStorage.removeItem(SETTINGS_KEY); localStorage.removeItem('lii-toolbar'); localStorage.removeItem('lii-unit'); } catch (e) { /* */ }
   applySettings(DEFAULTS); toast('Settings cleared – back to the defaults');
 };
 if (innerWidth <= 900) $('#panel').classList.add('collapsed');

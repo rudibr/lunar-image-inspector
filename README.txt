@@ -1,4 +1,4 @@
-The Lunar Image Inspector v1.2 - by Rudi Bjørn Rasmussen
+The Lunar Image Inspector v1.2.1 - by Rudi Bjørn Rasmussen
 ====================================================
 
 This folder is a complete, self-contained website (HTML + JavaScript + data).
