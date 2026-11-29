@@ -1,4 +1,4 @@
-The Lunar Image Inspector v1.2.1 - by Rudi Bjørn Rasmussen
+The Lunar Image Inspector v1.2.2 - by Rudi Bjørn Rasmussen
 https://astronet.dk/lunar-image-inspector/
 Credits and data sources (keep these when publishing or sharing the page)
 
