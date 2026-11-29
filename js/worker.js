@@ -1,5 +1,5 @@
 // Background worker: loads reference data + OpenCV (WebAssembly) and registers images.
-const BUILD = '1.2.2';
+const BUILD = '1.2.3';
 const V = self.location.search || '';
 importScripts('ephem.js' + V, 'register-core.js' + V);
 

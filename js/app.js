@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../lib/OrbitControls.js';
 
-const APP_VERSION = '1.2.2';
-const BUILD = '1.2.2'; // must match js/worker.js – both files are always uploaded together
+const APP_VERSION = '1.2.3';
+const BUILD = '1.2.3'; // must match js/worker.js – both files are always uploaded together
 const RAD = Math.PI / 180, MOON_KM = 1737.4;
 const $ = s => document.querySelector(s);
 
@@ -1838,11 +1838,7 @@ function showFeature(f, site) {
       <p class="fn">${esc(site.note)}</p><div class="fbtns"><button class="btn" data-fi="fly">Fly there</button></div>`;
   } else {
     const par = parentOf(f), wname = par ? par.name : f.name, wt = par ? 'c' : f.t;
-    // The Moon Wiki answers a missing page with a server error, so only link the kinds of features it has pages for
-    // (named craters – satellite craters go to their parent – maria and mountains)
-    const moonWiki = wt === 'c' || f.t === 'm' || f.t === 'n';
-    const links = `<a href="https://en.wikipedia.org/w/index.php?search=${encodeURIComponent(wname + (wt === 'c' ? ' crater moon' : ' moon'))}" target="_blank" rel="noopener" data-fl="wiki">Wikipedia</a>` +
-      (moonWiki ? ` · <a href="https://the-moon.us/wiki/${encodeURIComponent(wname.replace(/ /g, '_'))}" target="_blank" rel="noopener">The Moon Wiki</a>` : '');
+    const links = `<a href="https://en.wikipedia.org/w/index.php?search=${encodeURIComponent(wname + (wt === 'c' ? ' crater moon' : ' moon'))}" target="_blank" rel="noopener" data-fl="wiki">Read more on Wikipedia</a>`;
     el.innerHTML = `<button class="x" title="Close (Esc)">✕</button><div class="fk" style="color:${TYPES[f.t].color}">${esc(featureKind(f))}${par ? ` of <a href="#" data-fi="parent">${esc(par.name)}</a>` : ''}</div>
       <h3>${esc(f.name)}</h3>
       <div class="fr"><span>Position</span><b>${fmtLL(f.lat, f.lon)}</b></div>
