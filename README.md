@@ -11,3 +11,17 @@ Features: automatic placement (rendered LRO/LOLA reference + ORB/SIFT matching, 
 ruler in km/mi, landing sites, manual placement, diagnostics.
 
 See `README.txt` for hosting/upload notes and `CREDITS.txt` for data credits and licences.
+
+## Licence
+
+The code of The Lunar Image Inspector (`index.html`, `js/`, `tools/`) is © Rudi Bjørn Rasmussen and released under the
+**GNU General Public License v3.0 or later** – see [`LICENSE`](LICENSE). You may use, study, share and change it;
+if you distribute a modified version, it must stay under the GPL with its source available.
+
+Third-party parts keep their own licences (see `CREDITS.txt` and `licenses/`):
+
+- `lib/three.module.js`, `lib/three.core.js`, `lib/OrbitControls.js` – three.js, MIT
+- `lib/opencv.js` – OpenCV 4.10 (custom build), Apache License 2.0
+- `lib/UTIF.js` – UTIF.js, MIT · `lib/pako_inflate.min.js` – pako, MIT/Zlib
+- `data/` – NASA LRO imagery and elevation data (LROC: NASA/GSFC/Arizona State University; LOLA: NASA/GSFC/MIT), used under
+  NASA's media guidelines; feature names from the IAU/USGS Gazetteer of Planetary Nomenclature via DLR CosmoScout VR (CC BY 4.0)
