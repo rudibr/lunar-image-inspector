@@ -1,10 +1,16 @@
 # The Lunar Image Inspector
 
+![The Lunar Image Inspector – Kepler and Mare Insularum, placed and labelled](docs/banner.jpg)
+
 by Rudi Bjørn Rasmussen · https://astronet.dk/lunar-image-inspector/
 
 Drop your own telescope image of the Moon (full disc or close-up, any rotation, mirrored or not; JPG, PNG, TIFF, FITS)
 onto a 3D globe. The page works out where the image belongs – a "plate solver" for the Moon – and labels every
 named crater, mare, mountain and rille in view. Everything runs in the browser; images are never uploaded.
+
+**Try it:** https://astronet.dk/lunar-image-inspector/ · **Demo video:** https://youtu.be/IvaEHuImCdM
+
+![Drop an image onto the globe – it is solved and labelled](docs/demo.gif)
 
 Features: automatic placement (rendered LRO/LOLA reference + ORB/SIFT matching, libration fit, fine-alignment mesh),
 2D view with PNG export, feature search, feature info (LOLA depth/height estimates, Wikipedia summary),
